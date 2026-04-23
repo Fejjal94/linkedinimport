@@ -12,8 +12,10 @@ export const useLinkedInPost = (sdk: any) => {
     setError("");
     setPost(null);
 
+    const cleanUrl = url.split("?")[0];
+
     try {
-      const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
+      const proxyUrl = `http://localhost:3001/?url=${encodeURIComponent(cleanUrl)}`;
       const response = await fetch(proxyUrl);
       const html = await response.text();
 
@@ -39,12 +41,46 @@ export const useLinkedInPost = (sdk: any) => {
       });
 
       const images: string[] = [];
-      doc.querySelectorAll("img").forEach((img) => {
-        const src = img.getAttribute("src") || img.getAttribute("data-delayed-url");
+      const seen = new Set<string>();
 
-        if (src && src.includes("feedshare")) {
+      const addImage = (src: string | null) => {
+        if (
+          src &&
+          src.includes("media.licdn.com") &&
+          !src.includes("profile-displayphoto") &&
+          !src.includes("company-logo") &&
+          !src.includes("profile-displaybackgroundimage") &&
+          !seen.has(src)
+        ) {
+          seen.add(src);
           images.push(src);
         }
+      };
+
+      doc.querySelectorAll("img").forEach((img) => {
+        addImage(img.getAttribute("src"));
+        addImage(img.getAttribute("data-delayed-url"));
+        addImage(img.getAttribute("data-ghost-url"));
+        addImage(img.getAttribute("data-src"));
+      });
+
+      doc.querySelectorAll("source").forEach((source) => {
+        addImage(source.getAttribute("srcset"));
+        addImage(source.getAttribute("data-delayed-url"));
+      });
+
+      doc.querySelectorAll("script").forEach((script) => {
+        const content = script.textContent ?? "";
+        const matches = content.match(/https:\/\/media\.licdn\.com\/dms\/image[^"'\s]*/g);
+        if (matches) {
+          matches.forEach((url) => addImage(decodeURIComponent(url)));
+        }
+      });
+
+      doc.querySelectorAll("[style]").forEach((el) => {
+        const style = el.getAttribute("style") ?? "";
+        const match = style.match(/url\(["']?(https:\/\/media\.licdn\.com[^"')]+)/);
+        if (match) addImage(match[1]);
       });
 
       if (!text && !author) {
@@ -66,5 +102,9 @@ export const useLinkedInPost = (sdk: any) => {
     }
   };
 
-  return { post, loading, error, fetchAndParse };
+  const resetPost = () => {
+    setPost(null);
+  };
+
+  return { post, loading, error, fetchAndParse, resetPost };
 };

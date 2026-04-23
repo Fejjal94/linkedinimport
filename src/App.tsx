@@ -1,34 +1,40 @@
-import React, { useEffect, useState } from "react";
-import { init, SidebarAppSDK } from "@contentful/app-sdk";
+import { useState } from "react";
+import { useSDK, useCMA } from "@contentful/react-apps-toolkit";
 import { useLinkedInPost } from "./hooks/useLinkedInPost";
 import { UrlInput } from "./components/UrlInput";
 import { PostCard } from "./components/PostCard";
+import { SkeletonLoader } from "./components/SkeletonLoader";
+import "./styles.css";
 
 function App() {
-  const [sdk, setSdk] = useState<SidebarAppSDK | null>(null);
-
+  const sdk = useSDK();
+  const cma = useCMA();
   const [url, setUrl] = useState("");
 
-  useEffect(() => {
-    init((sdkInstance: SidebarAppSDK) => {
-      setSdk(sdkInstance);
-    });
-  }, []);
-
-  const { post, loading, error, fetchAndParse } = useLinkedInPost(sdk);
+  const { post, loading, error, fetchAndParse, resetPost } = useLinkedInPost(sdk);
 
   return (
-    <div style={{ fontFamily: "sans-serif", padding: "10px" }}>
+    <div className="app">
       <UrlInput
         url={url}
         loading={loading}
         onChange={setUrl}
         onImport={() => fetchAndParse(url)}
       />
-
-      {error && <p style={{ color: "red", fontSize: "12px" }}>{error}</p>}
-
-      {post && <PostCard post={post} />}
+      {error && <p className="app-error">{error}</p>}
+      {loading && <SkeletonLoader />}
+      {post && !loading && (
+        <PostCard
+          post={post}
+          sdk={sdk}
+          cma={cma}
+          url={url}
+          onSaveSuccess={() => {
+            resetPost();
+            setUrl("");
+          }}
+        />
+      )}
     </div>
   );
 }
